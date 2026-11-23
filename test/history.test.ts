@@ -61,6 +61,63 @@ it('streams a long conversation windowed and keeps the replica in step', async (
   }
 })
 
+it('sends images as links that serve their bytes, and keeps the data in the stored entry', async () => {
+  const home = await temp('ultimate-history-')
+  const server = await fauxServer({ ultimateRoot: resolve('.'), home, userHome: home })
+  try {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+      'base64',
+    )
+    const image = { type: 'image' as const, data: png.toString('base64'), mimeType: 'image/png' }
+    const live = await attach(server)
+    const entry = await server.harness.commit(
+      (tx) =>
+        tx.appendEntry(server.root.id, {
+          kind: 'pi.user',
+          model: [{ role: 'user', content: [{ type: 'text', text: 'Look' }, image], timestamp: 1 }],
+        }),
+      context,
+    )
+    const url = `/api/conversations/${server.root.id}/entries/${entry.id}/images/0`
+    const linked = { type: 'image', mimeType: 'image/png', url }
+    const sent = (view: { entries: readonly { id: number; model?: unknown }[] }) =>
+      view.entries.find((row) => row.id === entry.id)?.model
+    await until(() => sent(live.view()) !== undefined)
+    // Appended while watched (ops), in a fresh snapshot, and in a history page: the link, not the data.
+    expect(sent(live.view())).toEqual([
+      { role: 'user', content: [{ type: 'text', text: 'Look' }, linked], timestamp: 1 },
+    ])
+    const fresh = await attach(server)
+    expect(sent(fresh.view())).toEqual(sent(live.view()))
+    const page = (await (
+      await fetch(
+        `${server.url}/api/conversations/${server.root.id}/history?before=${entry.id + 1}`,
+      )
+    ).json()) as HistoryResponse
+    expect(sent(page)).toEqual(sent(live.view()))
+    const served = await fetch(server.url + url)
+    expect(served.headers.get('content-type')).toBe('image/png')
+    expect(served.headers.get('cross-origin-resource-policy')).toBe('same-origin')
+    expect(Buffer.from(await served.arrayBuffer())).toEqual(png)
+    // Another store on the same port reuses entry ids: the browser asks again and gets 304 only for the same bytes.
+    const etag = served.headers.get('etag')!
+    expect(served.headers.get('cache-control')).toBe('private, no-cache')
+    expect((await fetch(server.url + url, { headers: { 'If-None-Match': etag } })).status).toBe(304)
+    expect((await fetch(server.url + url, { headers: { 'If-None-Match': '"x"' } })).status).toBe(
+      200,
+    )
+    expect((await fetch(server.url + url.replace(/0$/, '1'))).status).toBe(404)
+    expect((await fetch(server.url + url.replace(/0$/, '9007199254740993'))).status).toBe(400)
+    // Agents read the stored entry, with its data.
+    const stored = (await server.root.context(context)).entries.find((row) => row.id === entry.id)
+    expect(stored?.model?.[0]).toMatchObject({ content: [{ type: 'text' }, image] })
+    await Promise.all([live.close(), fresh.close()])
+  } finally {
+    await server.close()
+  }
+})
+
 it('bounds a history page from below with after', async () => {
   const home = await temp('ultimate-history-')
   const server = await fauxServer({ ultimateRoot: resolve('.'), home, userHome: home })

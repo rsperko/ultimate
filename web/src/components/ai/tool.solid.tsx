@@ -12,6 +12,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible.solid.tsx'
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog.solid.tsx'
+import { imageSource, type ShownImage } from '../../../../lib/entries.ts'
 import { AnsiOutput } from './ansi-output.solid.tsx'
 
 export type ToolState = 'streaming' | 'pending' | 'running' | 'done' | 'error' | 'interrupted'
@@ -199,11 +200,9 @@ export function ToolDiagnostics(
   )
 }
 
-type Image = { data: string; mimeType: string }
-
-export function ToolImage(props: { image: Image; class?: string; alt?: string }) {
+export function ToolImage(props: { image: ShownImage; class?: string; alt?: string }) {
   const alt = () => props.alt ?? 'Tool result image'
-  const src = () => `data:${props.image.mimeType};base64,${props.image.data}`
+  const src = () => imageSource(props.image)
   return (
     <Dialog>
       <DialogTrigger
@@ -213,7 +212,13 @@ export function ToolImage(props: { image: Image; class?: string; alt?: string })
           props.class,
         )}
       >
-        <img alt={alt()} class="max-h-48 max-w-full object-contain" src={src()} />
+        <img
+          alt={alt()}
+          class="max-h-48 max-w-full object-contain"
+          decoding="async"
+          loading="lazy"
+          src={src()}
+        />
       </DialogTrigger>
       <DialogContent
         class="w-auto max-w-[94vw] border-border/80 bg-terminal p-2 sm:max-w-[94vw]"
@@ -226,7 +231,7 @@ export function ToolImage(props: { image: Image; class?: string; alt?: string })
   )
 }
 
-export function ToolImages(props: SectionProps & { images: readonly Image[] }) {
+export function ToolImages(props: SectionProps & { images: readonly ShownImage[] }) {
   const rest = omit(props, 'images')
   return (
     <Show when={props.images.length}>

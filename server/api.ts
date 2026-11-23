@@ -8,6 +8,7 @@ import type {
   TaskGraph,
 } from '@earendil-works/pi-durable'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { createHash } from 'node:crypto'
 import { onCommit } from '../lib/commits.ts'
 import { inProcess } from '../lib/errors.ts'
 import type {
@@ -29,6 +30,8 @@ import {
   maxImages,
 } from '../shared/protocol.ts'
 import { listModels } from './models.ts'
+import { imagePath, linkImages, linkOps, linkView } from './images.ts'
+import { imagesOf } from '../lib/entries.ts'
 import { hostDefault } from '../lib/agents.ts'
 import { expandSkillCommand } from './skills.ts'
 import type { Extensions } from './extensions.ts'
@@ -507,9 +510,9 @@ export async function createApi(
       })
     function deliverSnapshotsThenOps() {
       if (live) {
-        send('view', live.value)
+        send('view', linkView(id, live.value))
         live.start(async (call) => {
-          if (call.kind === 'value') send('ops', call.ops)
+          if (call.kind === 'value') send('ops', linkOps(id, call.ops, call.value))
         })
       }
       for (const doc of docs) {
@@ -673,9 +676,44 @@ export async function createApi(
           )
           const entries = page.items.slice(0, size)
           json(200, {
-            entries,
+            entries: entries.map((entry) => linkImages(id, entry)),
             before: page.items.length > size ? entries.at(-1)!.id : undefined,
           })
+          return true
+        }
+        const imageRoute = imagePath.exec(url.pathname)
+        if (request.method === 'GET' && imageRoute) {
+          const [id, entryId, index] = imageRoute.slice(1).map(Number)
+          if (![id, entryId, index].every(Number.isSafeInteger))
+            throw new HttpError(400, 'Invalid image path')
+          const conversation = await harness.conversation(parseConversationId(id), context)
+          if (!conversation) throw new HttpError(404, 'Unknown conversation')
+          const page = await conversation.entries(
+            { minEntryId: parseEntryId(entryId), maxEntryId: parseEntryId(entryId) },
+            1,
+            undefined,
+            context,
+          )
+          const found = imagesOf(page.items[0])[index]
+          if (!found || !imageMimeTypes.includes(found.mimeType))
+            throw new HttpError(404, 'Unknown image')
+          const etag = `"${createHash('sha256').update(found.data).digest('base64url')}"`
+          const headers = {
+            ETag: etag,
+            'Cache-Control': 'private, no-cache',
+            'Cross-Origin-Resource-Policy': 'same-origin',
+          }
+          if (request.headers['if-none-match'] === etag) {
+            response.writeHead(304, headers)
+            response.end()
+          } else {
+            response.writeHead(200, {
+              ...headers,
+              'Content-Type': found.mimeType,
+              'X-Content-Type-Options': 'nosniff',
+            })
+            response.end(Buffer.from(found.data, 'base64'))
+          }
           return true
         }
         if (request.method === 'GET' && url.pathname === '/api/models') {

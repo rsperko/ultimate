@@ -2,7 +2,7 @@ import type { ConversationId, EntryId, EntryRecord } from '@earendil-works/pi-du
 import { createMemo, Errored, For, Loading, onCleanup, Show } from 'solid-js'
 import { ToolImage } from '@/components/ai/tool.solid.tsx'
 import { api, useTranscript } from '@/sdk/solid'
-import { imagesOf } from '../../lib/entries.ts'
+import { imagesOf, type ShownImage } from '../../lib/entries.ts'
 import { offsetEntryId } from '../../lib/ids.ts'
 
 export function InputImages(props: { entry: EntryRecord }) {
@@ -34,7 +34,7 @@ export function MessageImages(props: { conversation: ConversationId; entry: Entr
   )
 }
 
-function Thumbnails(props: { images: readonly { data: string; mimeType: string }[] }) {
+function Thumbnails(props: { images: readonly ShownImage[] }) {
   return (
     <Show when={props.images.length}>
       <div class="flex flex-wrap gap-2 border-t border-border/60 px-3 py-2">

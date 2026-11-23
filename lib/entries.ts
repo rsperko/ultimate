@@ -1,4 +1,5 @@
 import type { ConversationId, EntryRecord, Tx } from '@earendil-works/pi-durable'
+import type { LinkedImage } from '../shared/protocol.ts'
 
 export const isInput = (entry: EntryRecord) => entry.kind === 'pi.user' || entry.input === true
 
@@ -6,14 +7,15 @@ export function imagesOf(entry: EntryRecord | undefined) {
   return (entry?.model ?? []).flatMap((message) =>
     (message.role === 'user' || message.role === 'toolResult') &&
     typeof message.content !== 'string'
-      ? message.content.flatMap((block) =>
-          block.type === 'image'
-            ? [{ type: 'image' as const, data: block.data, mimeType: block.mimeType }]
-            : [],
-        )
+      ? message.content.flatMap((block) => (block.type === 'image' ? [block] : []))
       : [],
   )
 }
+
+export type ShownImage = { data: string; mimeType: string } | LinkedImage
+
+export const imageSource = (image: ShownImage) =>
+  'url' in image ? image.url : `data:${image.mimeType};base64,${image.data}`
 
 export async function latestImagesEntry(tx: Tx, conversationId: ConversationId) {
   const noImagesInCurrentTurn = new Error(

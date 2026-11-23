@@ -30,6 +30,11 @@ export interface ConfigureRequest {
   model?: ModelRef
   thinkingLevel?: ModelThinkingLevel
 }
+export interface LinkedImage {
+  type: 'image'
+  mimeType: string
+  url: string
+}
 export type StreamedView = PiWindowInEntryIdOrder
 type NewestFirstEntries = EntryRecord[]
 type ExclusiveHistoryCursor = EntryId

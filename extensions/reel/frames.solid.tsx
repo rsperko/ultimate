@@ -1,5 +1,5 @@
 import { api } from '@/sdk/solid'
-import { imagesOf } from '../../lib/entries.ts'
+import { imageSource, imagesOf } from '../../lib/entries.ts'
 import { offsetEntryId } from '../../lib/ids.ts'
 import type { Frame } from './refs.ts'
 
@@ -21,7 +21,7 @@ export function imageOf(frame: Frame) {
     .then((page) => {
       const image = imagesOf(page.entries.find((entry) => entry.id === frame.entry))[frame.image]
       if (!image) throw new Error(`Screenshot ${frame.entry} is gone`)
-      return `data:${image.mimeType};base64,${image.data}`
+      return imageSource(image)
     })
   fetched.catch(() => loaded.delete(key))
   loaded.set(key, fetched)
