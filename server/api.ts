@@ -684,7 +684,7 @@ export async function createApi(
         const imageRoute = imagePath.exec(url.pathname)
         if (request.method === 'GET' && imageRoute) {
           const [id, entryId, index] = imageRoute.slice(1).map(Number)
-          if (![id, entryId, index].every(Number.isSafeInteger))
+          if (![id, entryId, index].every(Number.isSafeInteger) || id < 1 || entryId < 1)
             throw new HttpError(400, 'Invalid image path')
           const conversation = await harness.conversation(parseConversationId(id), context)
           if (!conversation) throw new HttpError(404, 'Unknown conversation')

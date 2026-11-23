@@ -18,10 +18,14 @@ export function imageOf(frame: Frame) {
   }
   const fetched = api
     .history(frame.conversation, offsetEntryId(frame.entry, 1), undefined, frame.entry)
-    .then((page) => {
+    .then(async (page) => {
       const image = imagesOf(page.entries.find((entry) => entry.id === frame.entry))[frame.image]
       if (!image) throw new Error(`Screenshot ${frame.entry} is gone`)
-      return imageSource(image)
+      const src = imageSource(image)
+      const decoded = new Image()
+      decoded.src = src
+      await decoded.decode()
+      return src
     })
   fetched.catch(() => loaded.delete(key))
   loaded.set(key, fetched)

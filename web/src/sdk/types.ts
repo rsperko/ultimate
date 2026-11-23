@@ -10,7 +10,7 @@ import type {
 import type { Accessor, Component } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type { ImageContent, ToolCall, ToolResultMessage } from '@earendil-works/pi-ai'
-import type { ConversationSummary } from '../../../shared/protocol.ts'
+import type { ConversationSummary, LinkedImage } from '../../../shared/protocol.ts'
 
 /** Named places in the shell that extensions fill with components. */
 export type SlotName =
@@ -83,8 +83,11 @@ export interface ToolCallView {
   status: 'streaming' | 'pending' | 'running' | 'done' | 'error' | 'interrupted'
   /** Streamed output while running; the result's text once finished. */
   output: string
-  /** Images of the result, such as screenshots; `ToolImages` from `@/components/ai/tool.solid.tsx` renders them. */
-  images: readonly ImageContent[]
+  /**
+   * Images of the result, such as screenshots: a stored result's arrive as links (`LinkedImage`), without their data.
+   * `ToolImages` from `@/components/ai/tool.solid.tsx` renders either.
+   */
+  images: readonly (ImageContent | LinkedImage)[]
   /** Last `details()` while running, the result's details once finished; each tool defines its shape. */
   details?: unknown
   diagnostics: readonly ToolDiagnostic[]
